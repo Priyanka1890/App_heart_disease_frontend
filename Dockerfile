@@ -1,9 +1,9 @@
-FROM node:14.20-alpine AS build
+FROM node:24-alpine AS build
 ARG SKIP_PREFLIGHT_CHECK
 ARG REACT_APP_API_BASE_URL
 WORKDIR /frontend
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 COPY . .
 RUN npm run build
 
