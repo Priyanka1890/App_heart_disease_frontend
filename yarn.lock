@@ -6908,9 +6908,9 @@ no-case@^3.0.4:
     lower-case "^2.0.2"
     tslib "^2.0.3"
 
-node-forge@1.4.4, node-forge@^1:
+node-forge@1.4.4:
   version "1.4.4"
-  resolved "https://registry.npmjs.org/node-forge/-/node-forge-1.4.4.tgz#4f4c87f12432a21acc61fff9a0a00803e19d46da"
+  resolved "https://registry.npmjs.org/node-forge/-/node-forge-1.4.4.tgz"
   integrity sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==
 
 node-int64@^0.4.0:
