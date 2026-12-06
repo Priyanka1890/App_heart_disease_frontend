@@ -1,13 +1,17 @@
-name: Verify frontend Yarn install
+name: Verify frontend security updates
 on:
   push:
     branches: [verify/yarn-frontend-20261206]
 permissions:
   contents: read
 jobs:
-  yarn:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        manager: [npm, yarn]
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -15,11 +19,15 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --ignore-scripts --non-interactive --registry https://registry.npmjs.org
-      - run: |
-          git diff --exit-code -- package.json yarn.lock
-          node -e 'const a=require("node:assert/strict"); for(const [p,v] of Object.entries({"react-router":"7.18.3","react-router-dom":"7.18.3","http-proxy-middleware":"2.0.12"})) a.equal(require(p+"/package.json").version,v);'
-          npm ls react-router react-router-dom http-proxy-middleware
+      - if: matrix.manager == 'npm'
+        run: npm ci --no-audit --no-fund
+      - if: matrix.manager == 'yarn'
+        run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --ignore-scripts --non-interactive --registry https://registry.npmjs.org
+      - name: Check resolved security versions
+        run: |
+          git diff --exit-code -- package.json package-lock.json yarn.lock
+          node -e 'const a=require("node:assert/strict"); for(const [p,v] of Object.entries({"react-router":"7.18.3","react-router-dom":"7.18.3","http-proxy-middleware":"2.0.12","node-forge":"1.4.4"})) a.equal(require(p+"/package.json").version,v);'
+          node -e 'const a=require("node:assert/strict"), fs=require("node:fs"), c=require("node:child_process"); const entries=c.execFileSync("find",["node_modules","-path","*/node-forge/package.json"],{encoding:"utf8"}).trim().split("\n").filter(Boolean); a.ok(entries.length); for(const p of entries) a.equal(JSON.parse(fs.readFileSync(p)).version,"1.4.4"); console.log(entries.length+" installed node-forge copies, all 1.4.4");'
       - run: npm run build
         env:
           CI: 'false'

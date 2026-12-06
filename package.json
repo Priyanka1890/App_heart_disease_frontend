@@ -54,10 +54,12 @@
     ]
   },
   "overrides": {
-    "http-proxy-middleware": "2.0.12"
+    "http-proxy-middleware": "2.0.12",
+    "node-forge": "1.4.4"
   },
   "resolutions": {
-    "http-proxy-middleware": "2.0.12"
+    "http-proxy-middleware": "2.0.12",
+    "node-forge": "1.4.4"
   },
   "engines": {
     "node": ">=20"
