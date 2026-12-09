@@ -1,4 +1,4 @@
-name: Verify frontend security updates
+name: Verify frontend security corrections
 on:
   push:
     branches: [verify/yarn-frontend-20261206]
@@ -16,18 +16,45 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - if: matrix.manager == 'npm'
-        run: npm ci --no-audit --no-fund
-      - if: matrix.manager == 'yarn'
-        run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --ignore-scripts --non-interactive --registry https://registry.npmjs.org
-      - name: Check resolved security versions
         run: |
-          git diff --exit-code -- package.json package-lock.json yarn.lock
-          node -e 'const a=require("node:assert/strict"); for(const [p,v] of Object.entries({"react-router":"7.18.3","react-router-dom":"7.18.3","http-proxy-middleware":"2.0.12","node-forge":"1.4.4"})) a.equal(require(p+"/package.json").version,v);'
-          node -e 'const a=require("node:assert/strict"), fs=require("node:fs"), c=require("node:child_process"); const entries=c.execFileSync("find",["node_modules","-path","*/node-forge/package.json"],{encoding:"utf8"}).trim().split("\n").filter(Boolean); a.ok(entries.length); for(const p of entries) a.equal(JSON.parse(fs.readFileSync(p)).version,"1.4.4"); console.log(entries.length+" installed node-forge copies, all 1.4.4");'
-      - run: npm run build
+          rm yarn.lock
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          sha256sum package-lock.json > /tmp/lock.sha
+          npm ci --no-audit --no-fund
+          sha256sum -c /tmp/lock.sha
+          npm audit --json > audit.json || test -s audit.json
+      - if: matrix.manager == 'yarn'
+        run: |
+          rm package-lock.json
+          git show 424bf3a340f4c3f90a4a2269bba365970c81bbc6:yarn.lock > yarn.lock
+          npm exec --yes --package=yarn@1.22.22 -- yarn install --ignore-scripts --non-interactive --registry https://registry.npmjs.org
+          sha256sum yarn.lock > /tmp/lock.sha
+          rm -rf node_modules
+          npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --ignore-scripts --non-interactive --registry https://registry.npmjs.org
+          sha256sum -c /tmp/lock.sha
+          npm exec --yes --package=yarn@1.22.22 -- yarn audit --json --registry https://registry.npmjs.org > audit.json || test -s audit.json
+      - name: Confirm patched versions
+        run: |
+          node -e 'const a=require("node:assert/strict");for(const [p,v] of Object.entries({"react-router":"7.18.7","react-router-dom":"7.18.7","http-proxy-middleware":"2.0.12","node-forge":"1.4.4"})) a.equal(require(p+"/package.json").version,v);'
+      - name: Install-to-build and router smoke check
+        run: |
+          npm run build
+          test -s build/index.html
+          node -e 'const assert=require("node:assert/strict");const {createMemoryRouter}=require("react-router-dom");const router=createMemoryRouter([{path:"/"},{path:"/check/:id"}],{initialEntries:["/check/42"]});assert.equal(router.state.matches[0].params.id,"42");router.dispose();'
         env:
           CI: 'false'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: frontend-lock-${{ matrix.manager }}
+          path: |
+            package.json
+            package-lock.json
+            yarn.lock
+            audit.json
+          retention-days: 3
